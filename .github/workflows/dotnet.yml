@@ -4,6 +4,9 @@ on:
   push:
     branches: [ "master" ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
 
@@ -23,5 +26,13 @@ jobs:
       run: dotnet build --no-restore
     - name: Pack
       run: dotnet pack -c Release
-    - name: Push
-      run: dotnet nuget push **/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+    - name: Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        VERSION=$(dotnet msbuild Messages.csproj -getProperty:Version)
+        if gh release view "$VERSION" > /dev/null 2>&1; then
+          echo "Release $VERSION exists already."
+        else
+          gh release create "$VERSION" "bin/Release/WeKoDe.MML.Messages.$VERSION.nupkg" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+        fi
